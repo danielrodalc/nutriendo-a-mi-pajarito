@@ -1,0 +1,11 @@
+{
+  "name": "Nutriendo a mi pajarito",
+  "short_name": "Pajarito",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff8ef",
+  "theme_color": "#f6a54c",
+  "lang": "es",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

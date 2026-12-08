@@ -1,0 +1,134 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tests · Nutriendo a mi pajarito</title>
+<pre id="out">Ejecutando…</pre>
+<script type="module">
+import { parseMealText } from '../src/core/parser.js';
+import { sumItems, recipeItems, periodSummary } from '../src/core/nutrition.js';
+import { recommend, personalize, buildDish } from '../src/core/recommender.js';
+import { shoppingList } from '../src/core/shopping.js';
+import { parseImport, exportJson, DEFAULT_STATE, addDays } from '../src/core/state.js';
+import { applyUserData, findRecipe, allRecipes } from '../src/core/catalog.js';
+import { evaluateWeek, rewardStatus, mondayOf } from '../src/core/rewards.js';
+import { RECIPES } from '../src/data/recipes.js';
+import { FOODS } from '../src/data/foods.js';
+
+const results = [];
+const test = (name, fn) => { try { fn(); results.push(`✔ ${name}`); } catch (e) { results.push(`✘ ${name}: ${e.message}`); } };
+const eq = (a, b, msg = '') => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg} esperado ${JSON.stringify(b)}, obtenido ${JSON.stringify(a)}`); };
+const ok = (v, msg) => { if (!v) throw new Error(msg); };
+
+test('parser: cantidades en palabras y alias largos', () => {
+  const { items, unknown } = parseMealText('dos huevos con pan integral y un kiwi');
+  eq(items.map((i) => [i.food, i.grams]), [['huevo', 110], ['pan_integral', 30], ['kiwi', 75]]);
+  eq(unknown, []);
+});
+test('parser: gramos, acentos y desconocidos', () => {
+  const { items, unknown } = parseMealText('150 g de salmón, Pizza');
+  eq(items.map((i) => [i.food, i.grams]), [['salmon', 150]]);
+  eq(unknown, ['pizza']);
+});
+test('parser: un mismo alimento no se duplica por varios alias', () => {
+  eq(parseMealText('2 tostadas de pan').items.map((i) => [i.food, i.grams]), [['pan', 60]]);
+});
+test('nutrición: escala por gramos', () => {
+  const { totals } = sumItems([{ food: 'huevo', grams: 200 }]);
+  eq(totals.protein, 25.2); eq(totals.vitD, 4);
+});
+test('nutrición: dato desconocido es parcial, no cero', () => {
+  const orig = FOODS.pan.per100.vitD;
+  FOODS.pan.per100.vitD = null;
+  const { partial } = sumItems([{ food: 'pan', grams: 60 }]);
+  FOODS.pan.per100.vitD = orig;
+  ok(partial.includes('vitD'), 'vitD debería ser parcial');
+});
+test('recetas: quitar y cambiar ingredientes', () => {
+  const r = RECIPES.find((x) => x.id === 'huevos_pan_tomate');
+  eq(recipeItems(r, { removed: [2], swaps: { 1: 'pan_integral' } }).map((i) => i.food), ['huevo', 'pan_integral', 'aceite']);
+});
+test('recetas: alimentos válidos y límites de tiempo', () => {
+  for (const r of RECIPES) {
+    ok(r.total <= 30 && r.active <= 15, `${r.id} demasiado larga`);
+    for (const i of r.ingredients) for (const f of [i.food, ...i.alts]) ok(FOODS[f], `${r.id}: ${f} no existe`);
+  }
+});
+test('recomendador: respeta exclusiones y ordena', () => {
+  const recs = recommend({ meal: 'cena', prefs: { excluded: ['salmon', 'huevo'] } }, 5);
+  ok(recs.length > 0, 'sin opciones');
+  for (const d of recs) ok(!d.items.some((i) => ['salmon', 'huevo'].includes(i.food)), `${d.recipe.id} incluye excluido`);
+  for (let i = 1; i < recs.length; i++) ok(recs[i - 1].score >= recs[i].score, 'no ordenado');
+});
+test('recomendador: prioriza pescado si falta en la semana', () => {
+  const [top] = recommend({ meal: 'comida', weekGroups: { pescado: 0, verdura: 14, fruta: 14, legumbre: 3, lacteo: 14, frutos_secos: 3 } }, 1);
+  ok(top.groups.includes('pescado'), `top: ${top.recipe.id}`);
+});
+test('resumen: sin días completos no hay huecos', () => {
+  const log = [{ date: '2026-12-01', totals: { calcium: 10 }, groups: ['cereal'] }];
+  eq(periodSummary(log, ['2026-12-01', '2026-12-02'], {}).gaps, []);
+});
+test('resumen: huecos con días completos', () => {
+  const log = ['2026-12-01', '2026-12-02'].map((date) => ({ date, totals: { calcium: 100, vitC: 200 }, groups: [] }));
+  const s = periodSummary(log, ['2026-12-01', '2026-12-02'], { '2026-12-01': true, '2026-12-02': true });
+  ok(s.gaps.includes('calcium') && !s.gaps.includes('vitC'), JSON.stringify(s.gaps));
+});
+test('compra: agrega, envases y despensa', () => {
+  const list = shoppingList([{ items: [{ food: 'huevo', grams: 110 }, { food: 'pan', grams: 60 }] }, { items: [{ food: 'huevo', grams: 55 }] }], ['pan']);
+  eq(list.lines.map((l) => [l.food, l.grams, l.packs]), [['huevo', 165, 1]]);
+  ok(list.buyCost > list.usedCost, 'el envase debe costar más que lo usado');
+});
+test('copias: ida y vuelta y rechazo de archivos ajenos', () => {
+  const s = structuredClone(DEFAULT_STATE); s.log.push({ id: 'x' });
+  eq(parseImport(exportJson(s, [], false)).state.log.length, 1);
+  let threw = false; try { parseImport('{"foo":1}'); } catch { threw = true; }
+  ok(threw, 'debería rechazar');
+});
+test('personalizar: quita espinacas del salmón aunque no sean opcionales', () => {
+  const r = findRecipe('pasta_salmon');
+  const custom = personalize(r, { excluded: ['espinacas', 'queso_fresco'] });
+  eq(buildDish(r, custom).items.map((i) => i.food), ['pasta', 'salmon']);
+  ok(buildDish(r, custom).changes.length === 2, 'debe explicar los cambios');
+});
+test('personalizar: protagonista excluido sin alternativa -> no se propone', () => {
+  eq(personalize(findRecipe('salmon_brocoli'), { excluded: ['salmon'] }), null);
+  ok(!recommend({ meal: 'cena', prefs: { excluded: ['salmon'] } }, 99).some((d) => d.items.some((i) => i.food === 'salmon')), 'salmón propuesto');
+});
+test('personalizar: recuerda cambios guardados de Moi', () => {
+  const custom = personalize(findRecipe('huevos_pan_tomate'), { recipeCustom: { huevos_pan_tomate: { removed: [2], swaps: { 1: 'pan_integral' } } } });
+  eq(recipeItems(findRecipe('huevos_pan_tomate'), custom).map((i) => i.food), ['huevo', 'pan_integral', 'aceite']);
+});
+test('catálogo: recetas, alimentos y precios de Moi', () => {
+  applyUserData({
+    customFoods: [{ id: 'u_cabra', name: 'Queso de cabra', group: 'lacteo', unitGrams: 30, pricePerKg: 20, packGrams: 200, per100: { protein: 20 } }],
+    customRecipes: [{ id: 'mine_x', name: 'Tosta de cabra', emoji: '🧀', meals: ['cena'], active: 3, total: 5, level: 1, steps: ['x'], ingredients: [{ food: 'u_cabra', grams: 50, optional: false, alts: [] }, { food: 'pan', grams: 60, optional: false, alts: [] }] }],
+    prices: { pan: { pricePerKg: 10, packGrams: 250 } },
+  });
+  ok(findRecipe('mine_x')?.mine, 'receta propia no encontrada');
+  const d = buildDish(findRecipe('mine_x'), {});
+  eq(d.cost, 1.6);
+  ok(d.partial.includes('calcium') && d.totals.protein > 10, 'nutrientes desconocidos deben ser parciales');
+  eq(parseMealText('queso de cabra con pan').items.map((i) => i.food), ['u_cabra', 'pan']);
+  applyUserData({});
+  ok(!findRecipe('mine_x') && !FOODS.u_cabra && FOODS.pan.pricePerKg === 3, 'debe restaurar');
+});
+test('catálogo: muchas recetas válidas', () => {
+  ok(allRecipes().length >= 80, `solo ${allRecipes().length}`);
+  ok(new Set(allRecipes().map((r) => r.id)).size === allRecipes().length, 'ids repetidos');
+});
+test('premio: 2 semanas buenas -> 1 vale; canjear lo consume', () => {
+  const rules = { mealsPerDay: 2, days: 5, groups: { pescado: 2, fruta: 1 } };
+  const reward = { weeksNeeded: 2, rules };
+  const week = (monday) => Array.from({ length: 5 }, (_, i) => addDays(monday, i)).flatMap((date, i) => [
+    { date, groups: i < 2 ? ['pescado'] : ['cereal'] }, { date, groups: ['fruta'] }]);
+  const log = [...week('2026-11-23'), ...week('2026-11-30')];
+  eq(evaluateWeek(log, '2026-11-23', rules).good, true);
+  eq(evaluateWeek(log.slice(0, 9), '2026-11-23', rules).good, false);
+  const st = rewardStatus({ log, rewardsRedeemed: [] }, reward, '2026-12-08');
+  eq([st.good, st.earned, st.available], [2, 1, 1]);
+  eq(rewardStatus({ log, rewardsRedeemed: [{}] }, reward, '2026-12-08').available, 0);
+  eq(mondayOf('2026-12-08'), '2026-12-07');
+});
+
+const fails = results.filter((r) => r.startsWith('✘')).length;
+document.querySelector('#out').textContent = `${results.join('\n')}\n\n${fails ? `${fails} FALLOS` : 'TODO OK'}`;
+document.title = fails ? 'FAIL' : 'PASS';
+</script>
