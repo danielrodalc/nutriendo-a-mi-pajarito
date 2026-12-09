@@ -26,17 +26,18 @@ export function sumTotals(list) {
   return out;
 }
 
-// Aplica quitar/cambiar ingredientes. custom = { removed: [idx], swaps: { idx: foodId } }
+// Aplica quitar/cambiar/ajustar ingredientes. custom = { removed: [idx], swaps: { idx: foodId }, grams: { idx: g } }
 export function recipeItems(recipe, custom = {}) {
   const removed = new Set(custom.removed ?? []);
   return recipe.ingredients
     .map((ing, idx) => ({ ...ing, idx }))
     .filter((ing) => !removed.has(ing.idx))
-    .map((ing) => ({ food: custom.swaps?.[ing.idx] ?? ing.food, grams: ing.grams }));
+    .map((ing) => ({ food: custom.swaps?.[ing.idx] ?? ing.food, grams: +(custom.grams?.[ing.idx] ?? ing.grams) }));
 }
 
-export const itemsCost = (items) => round(items.reduce((s, { food, grams }) => s + (FOODS[food].pricePerKg * grams) / 1000, 0), 2);
-export const groupsOf = (items) => [...new Set(items.map(({ food }) => FOODS[food].group))];
+// Coste de lo que se usa (no de envases enteros). Ignora alimentos que ya no existan.
+export const itemsCost = (items) => round(items.reduce((s, { food, grams }) => s + ((FOODS[food]?.pricePerKg ?? 0) * grams) / 1000, 0), 2);
+export const groupsOf = (items) => [...new Set(items.map(({ food }) => FOODS[food]?.group).filter(Boolean))];
 
 // % de la referencia diaria orientativa que aporta un plato (solo nutrientes con referencia).
 export function coverage(totals) {

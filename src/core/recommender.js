@@ -37,15 +37,19 @@ export function personalize(recipe, prefs = {}) {
 
 /**
  * Propone recetas para una comida, ordenadas de mejor a peor, con motivos legibles.
- * ctx: { meal, weekGroups, gaps, recentRecipeIds, prefs: { excluded, favorites, maxTotal, maxCost, recipeCustom }, pantry }
+ * ctx: { meal, weekGroups, gaps, needGroups?, recentRecipeIds, prefs: { excluded, favorites, ratings, maxTotal, maxCost, recipeCustom }, pantry }
+ * gaps: nutrientes que faltan (los primeros pesan más). needGroups: grupos que van por detrás (si se pasa, solo esos se explican).
  */
 export function recommend(ctx, limit = 3) {
-  const { meal, weekGroups = {}, gaps = [], recentRecipeIds = [], prefs = {}, pantry = [], reuse = [], reuseWeight = 3 } = ctx;
+  const { meal, weekGroups = {}, gaps = [], needGroups = null, recentRecipeIds = [], prefs = {}, pantry = [], reuse = [], reuseWeight = 3, gapWhen = 'esta semana' } = ctx;
   const favorites = new Set(prefs.favorites ?? []);
+  const ratings = prefs.ratings ?? {};
   const maxTotal = prefs.maxTotal ?? 30;
   const maxCost = prefs.maxCost ?? Infinity;
 
-  const candidates = allRecipes().filter((r) => r.meals.includes(meal) && r.total <= maxTotal)
+  // Los platos de Moi se proponen aunque tarden más: ya sabe hacerlos (o comprarlos).
+  const candidates = allRecipes().filter((r) => r.meals.includes(meal) && (r.total <= maxTotal || r.moi))
+    .filter((r) => (ratings[r.id] ?? 3) > 1)
     .map((recipe) => {
       const custom = personalize(recipe, prefs);
       return custom && buildDish(recipe, custom);
@@ -60,22 +64,27 @@ export function recommend(ctx, limit = 3) {
       if (!goal) continue;
       const missing = Math.max(0, 1 - (weekGroups[g] ?? 0) / goal.perWeek);
       score += missing * 3;
-      if (missing > 0.5) reasons.push(`Suma ${goal.label.toLowerCase()} a la semana`);
+      if (needGroups ? needGroups.includes(g) : missing > 0.5) reasons.push(`Falta ${goal.label.toLowerCase()} ${gapWhen}`);
     }
-    for (const k of gaps) {
+    gaps.forEach((k, i) => {
       const pct = dish.coverage[k] ?? 0;
-      score += Math.min(pct, 50) / 25;
-      if (pct >= 20) reasons.push(`Aporta ${NUTRIENTS[k].label.toLowerCase()} (${pct}%)`);
-    }
-    if (favorites.has(dish.recipe.id)) { score += 2; reasons.push('De tus favoritas'); }
+      score += (Math.min(pct, 50) / 25) * (i < 2 ? 1.5 : 1);
+      if (pct >= 20) reasons.push(`Vas baja de ${NUTRIENTS[k].label.charAt(0).toLowerCase()}${NUTRIENTS[k].label.slice(1)}: aporta ${pct}%`);
+    });
+    const rating = ratings[dish.recipe.id];
+    if (rating) {
+      score += (rating - 3) * 1.5;
+      if (rating >= 4) reasons.push(`Le diste ${'★'.repeat(rating)}`);
+    } else if (favorites.has(dish.recipe.id)) { score += 2; reasons.push('De tus favoritas'); }
+    if (dish.recipe.moi) score += 0.5;
     const inPantry = dish.items.filter((i) => pantry.includes(i.food)).length;
     if (inPantry) { score += inPantry / dish.items.length * 2; if (inPantry === dish.items.length) reasons.push('Tienes todo en casa'); }
     const reused = dish.items.filter((i) => reuse.includes(i.food)).length;
     if (reused) { score += (reused / dish.items.length) * reuseWeight; if (reused / dish.items.length >= 0.5) reasons.push('Reaprovecha la compra'); }
-    if (recentRecipeIds.includes(dish.recipe.id)) score -= 2.5;
+    const repeats = recentRecipeIds.filter((id) => id === dish.recipe.id).length;
+    score -= repeats * 4;
     score -= dish.recipe.active / 10 + dish.cost / 2;
-    if (dish.recipe.active <= 5) reasons.push('Lista en 5 minutos de trabajo');
-    if (dish.cost <= 1.5) reasons.push('Barata');
+    if (dish.recipe.active <= 5) reasons.push('5 minutos de trabajo');
     return { ...dish, score: Math.round(score * 10) / 10, reasons: reasons.slice(0, 3) };
   });
 

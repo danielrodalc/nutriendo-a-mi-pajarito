@@ -78,6 +78,7 @@ export const actions = {
     st.maxTotal = Math.min(60, Math.max(1, +document.querySelector('#maxTotal').value || 30));
     st.humor = document.querySelector('#humor').checked;
     PERSONAL.nickname = st.name;
+    PERSONAL.nicknames[0] = st.name;
     await ctx.save(); ctx.toast('Guardado 🪶'); ctx.render();
   },
   exclude: async (ctx, el) => {

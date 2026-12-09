@@ -3,10 +3,14 @@ import { FOODS } from '../data/foods.js';
 const NUMBERS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, medio: 0.5, media: 0.5, par: 2 };
 export const normalize = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 
+const SPLIT = /,|\+|\by\b|\bcon\b|\bmas\b|\bde postre\b/;
+const JOINS = /\b(y|con|mas)\b/;
+
 // Alias ordenados de más largo a más corto para que "queso fresco" gane a "queso".
+// Los que contienen palabras de corte ("lentejas con chorizo") se protegen uniendo con "_".
 // Se recalculan en cada llamada porque Moi puede añadir alimentos.
 const aliases = () => Object.values(FOODS)
-  .flatMap((f) => [normalize(f.name), ...f.aliases.map(normalize)].map((a) => ({ alias: a, id: f.id })))
+  .flatMap((f) => [normalize(f.name), ...f.aliases.map(normalize)].map((a) => ({ alias: JOINS.test(a) ? a.replace(/ /g, '_') : a, id: f.id })))
   .sort((a, b) => b.alias.length - a.alias.length);
 
 function parseQuantity(text, food) {
@@ -21,10 +25,12 @@ function parseQuantity(text, food) {
 
 /** "dos huevos con pan y un poco de tomate" -> items reconocidos + fragmentos desconocidos. */
 export function parseMealText(text) {
-  const fragments = normalize(text).split(/,|\+|\by\b|\bcon\b|\bmas\b|\bde postre\b/).map((s) => s.trim()).filter(Boolean);
+  const ALIASES = aliases();
+  let norm = normalize(text);
+  for (const { alias } of ALIASES) if (alias.includes('_')) norm = norm.replaceAll(alias.replace(/_/g, ' '), alias);
+  const fragments = norm.split(SPLIT).map((s) => s.trim()).filter(Boolean);
   const items = [];
   const unknown = [];
-  const ALIASES = aliases();
   for (const frag of fragments) {
     let rest = ` ${frag} `;
     let found = false;

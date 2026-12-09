@@ -1,44 +1,62 @@
-import { FOODS, GROUP_LABELS } from '../data/foods.js';
-import { NUTRIENTS } from '../data/references.js';
+import { FOODS } from '../data/foods.js';
+import { NUTRIENTS, MACROS, MICROS } from '../data/references.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const euro = (v) => `${v.toFixed(2).replace('.', ',')} €`;
+export const euro = (v) => `${(v ?? 0).toFixed(2).replace('.', ',')} €`;
+export const lc = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 export const level = (n) => ['', 'Muy fácil', 'Fácil', 'Media'][n] ?? '';
 export const dayName = (isoDate) => new Date(`${isoDate}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' });
-
-export const groupChips = (groups) => groups.filter((g) => !['grasa', 'salsa'].includes(g))
-  .map((g) => `<span class="chip">${GROUP_LABELS[g]}</span>`).join('');
+const fmt = (v) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('es-ES');
 
 export function topMicros(coverage, n = 3) {
   return Object.entries(coverage).filter(([k]) => NUTRIENTS[k].micro).sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
-export function kpis(dish) {
-  const micros = topMicros(dish.coverage).map(([k, v]) => `<li><b>${v}%</b> ${NUTRIENTS[k].label}</li>`).join('');
-  return `<div class="kpis">
-    <span title="Tiempo de trabajo / total">⏱ ${dish.recipe.active}′ / ${dish.recipe.total}′</span>
-    <span>${'●'.repeat(dish.recipe.level)}${'○'.repeat(3 - dish.recipe.level)} ${level(dish.recipe.level)}</span>
-    <span>💶 ${euro(dish.cost)}</span>
-    <span>💪 ${Math.round(dish.totals.protein)} g prot.</span>
-    <span>🌾 ${Math.round(dish.totals.fiber)} g fibra</span>
-  </div>
-  <ul class="micros">${micros}</ul>`;
+/** Una línea de datos clave: tiempo · coste · kcal · proteína. */
+export const meta = (dish) => [
+  dish.recipe ? `${dish.recipe.total}′` : null,
+  euro(dish.cost), `${Math.round(dish.totals.kcal)} kcal`, `${Math.round(dish.totals.protein)} g prot.`,
+].filter(Boolean).join(' · ');
+
+export const microLine = (dish) => topMicros(dish.coverage).filter(([, v]) => v >= 10)
+  .map(([k, v]) => `${NUTRIENTS[k].label} ${v}%`).join(' · ');
+
+export function stars(rating = 0, id = '') {
+  return `<span class="stars" role="group" aria-label="Tu nota">${[1, 2, 3, 4, 5].map((n) => `<button class="star ${n <= rating ? 'on' : ''}" data-action="rate" data-id="${id}" data-n="${n}" aria-label="${n} estrellas">★</button>`).join('')}</span>`;
+}
+export const starsMini = (rating) => (rating ? `<span class="stars-mini">${'★'.repeat(rating)}</span>` : '');
+
+export function dishCard(dish, { actions = '', reasons = true } = {}) {
+  return `<article class="card dish">
+    <h3>${dish.recipe.emoji} ${esc(dish.recipe.name)}</h3>
+    <p class="meta">${meta(dish)}</p>
+    ${reasons && dish.reasons?.length ? `<ul class="why">${dish.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+    ${dish.changes?.length ? `<p class="meta">${dish.changes.map(esc).join(' · ')}</p>` : ''}
+    <div class="actions">${actions}</div>
+  </article>`;
 }
 
-export function dishCard(dish, rank, extra = '') {
-  return `<article class="card dish" data-recipe="${dish.recipe.id}">
-    <div class="dish-head"><span class="rank">#${rank}</span><span class="emoji">${dish.recipe.emoji}</span>
-      <h3>${esc(dish.recipe.name)}</h3></div>
-    ${dish.changes?.length ? `<p class="changes">✂️ ${dish.changes.map(esc).join(' · ')}</p>` : ''}
-    ${dish.reasons?.length ? `<p class="reasons">${dish.reasons.map(esc).join(' · ')}</p>` : ''}
-    ${kpis(dish)}
-    <div class="chips">${groupChips(dish.groups)}</div>
-    <div class="actions">
-      <button class="primary" data-action="eat-recipe" data-id="${dish.recipe.id}">😋 Me lo he comido</button>
-      <button data-action="open-recipe" data-id="${dish.recipe.id}">Ver / cambiar</button>
-      ${extra}
-    </div>
-  </article>`;
+/**
+ * Filas de nutrientes frente a la referencia (× días). Si hay «planned», la barra muestra lo comido
+ * en sólido y lo planeado en claro.
+ */
+export function nutrientRows(eaten, { days = 1, planned = null, keys = [...MACROS, ...MICROS], highlight = true } = {}) {
+  return `<ul class="nutrients">${keys.map((k) => {
+    const n = NUTRIENTS[k];
+    const ref = n.ref * days;
+    const a = eaten[k] ?? 0, b = planned?.[k] ?? 0;
+    const pa = Math.min(100, (100 * a) / ref), pb = Math.min(100 - pa, (100 * b) / ref);
+    const pct = Math.round((100 * (a + b)) / ref);
+    return `<li><span class="n-label">${n.label}</span>
+      <span class="n-val">${fmt(a + b)} <small>/ ${fmt(ref)} ${n.unit}</small></span>
+      <span class="n-bar"><i style="width:${pa}%"></i>${planned ? `<i class="plan" style="width:${pb}%"></i>` : ''}</span>
+      <span class="n-pct ${highlight && pct < 60 ? 'low' : ''}">${pct}%</span></li>`;
+  }).join('')}</ul>`;
+}
+
+export function nutrientsBlock(eaten, opts = {}) {
+  return `<h4 class="label">Macros</h4>${nutrientRows(eaten, { ...opts, keys: MACROS })}
+    <h4 class="label">Micros</h4>${nutrientRows(eaten, { ...opts, keys: MICROS })}`;
 }
 
 export const foodOptions = (selected) => Object.values(FOODS).sort((a, b) => a.name.localeCompare(b.name))
@@ -56,7 +74,7 @@ export function recipeToForm(recipe, custom = { removed: [], swaps: {} }) {
     id: recipe.mine ? recipe.id : null,
     name: recipe.mine ? recipe.name : `${recipe.name} (mi versión)`,
     emoji: recipe.emoji, meals: [...recipe.meals], active: recipe.active, total: recipe.total, level: recipe.level,
-    ingredients: recipe.ingredients.map((ing, i) => ({ food: custom.swaps?.[i] ?? ing.food, grams: ing.grams, optional: ing.optional }))
+    ingredients: recipe.ingredients.map((ing, i) => ({ food: custom.swaps?.[i] ?? ing.food, grams: +(custom.grams?.[i] ?? ing.grams), optional: ing.optional }))
       .filter((_, i) => !custom.removed?.includes(i)),
     steps: recipe.steps.join('\n'),
   };

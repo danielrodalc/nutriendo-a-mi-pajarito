@@ -4,8 +4,9 @@ export const DEFAULT_STATE = {
   schema: store.SCHEMA_VERSION,
   settings: { name: 'Moi', budget: 50, maxTotal: 30, excluded: [], favorites: [], humor: true, reminderTimes: ['10:00', '14:30', '21:30'] },
   log: [],            // { id, date, meal, label, recipeId?, items, totals, partial, groups, at }
-  completeDays: {},   // { 'YYYY-MM-DD': true } -> días en los que lo apuntó todo
-  plan: {},           // { 'YYYY-MM-DD': { comida: { recipeId, custom } } }
+  completeDays: {},   // { 'YYYY-MM-DD': true } -> días cerrados («Cerrar día»: lo apuntó todo)
+  plan: {},           // { 'YYYY-MM-DD': { comida: { recipeId, custom: { removed, swaps, grams } } } }
+  ratings: {},        // { recipeId: 1..5 } -> nota de Moi
   pantry: ['aceite'], // foodIds que tiene en casa (el aceite se presupone: una botella dura meses)
   bought: [],         // foodIds marcados en la lista de la compra
   recipeCustom: {},   // { recipeId: { removed: [idx], swaps: { idx: foodId } } } -> sus cambios recordados
@@ -25,6 +26,9 @@ export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().to
 export function migrate(data) {
   const s = { ...structuredClone(DEFAULT_STATE), ...data };
   s.settings = { ...DEFAULT_STATE.settings, ...(data?.settings ?? {}) };
+  // Las antiguas favoritas pasan a tener 5 estrellas.
+  for (const id of s.settings.favorites) s.ratings[id] ??= 5;
+  s.settings.favorites = [];
   s.schema = store.SCHEMA_VERSION;
   return s;
 }

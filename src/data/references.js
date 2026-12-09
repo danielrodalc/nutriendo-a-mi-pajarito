@@ -1,10 +1,11 @@
 // Referencias orientativas para mujer adulta sana (EFSA, valores PRI/AI). No son objetivos individuales.
 // https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values
+// Energía, hidratos y grasa: ingestas de referencia del etiquetado UE (Reglamento 1169/2011, anexo XIII).
 export const NUTRIENTS = {
-  kcal: { label: 'Energía', unit: 'kcal', ref: null },
+  kcal: { label: 'Energía', unit: 'kcal', ref: 2000 },
   protein: { label: 'Proteína', unit: 'g', ref: 50 },
-  carbs: { label: 'Hidratos', unit: 'g', ref: null },
-  fat: { label: 'Grasa', unit: 'g', ref: null },
+  carbs: { label: 'Hidratos', unit: 'g', ref: 260 },
+  fat: { label: 'Grasa', unit: 'g', ref: 70 },
   fiber: { label: 'Fibra', unit: 'g', ref: 25, micro: true },
   calcium: { label: 'Calcio', unit: 'mg', ref: 950, micro: true },
   iron: { label: 'Hierro', unit: 'mg', ref: 16, micro: true },
@@ -29,5 +30,8 @@ export const WEEKLY_GROUP_GOALS = {
 export const NUTRIENT_TIPS = {
   calcium: 'yogur, queso o almendras', iron: 'lentejas, huevo o espinacas', vitC: 'kiwi, naranja o pimiento',
   b12: 'salmón, huevo o lácteos', folate: 'espinacas, lentejas o aguacate', vitD: 'salmón o huevo',
-  potassium: 'plátano, patata o espinacas', fiber: 'fruta, verdura o pan integral',
+  potassium: 'plátano, patata o espinacas', fiber: 'fruta, verdura o pan integral', protein: 'huevo, pescado, legumbre o cottage',
 };
+
+export const MACROS = ['kcal', 'protein', 'carbs', 'fat', 'fiber'];
+export const MICROS = ['calcium', 'iron', 'vitC', 'b12', 'folate', 'vitD', 'potassium'];

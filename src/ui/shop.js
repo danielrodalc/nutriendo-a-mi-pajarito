@@ -1,30 +1,31 @@
-import { GROUP_LABELS, FOODS } from '../data/foods.js';
-import { PERSONAL } from '../personal/config.js';
-import { nextDays } from '../core/state.js';
+import { FOODS } from '../data/foods.js';
+import { PERSONAL, MSG } from '../personal/config.js';
+import { iso } from '../core/state.js';
 import { shoppingList } from '../core/shopping.js';
 import { normalize } from '../core/parser.js';
 import { esc, euro } from './components.js';
-import { plannedDishes } from './week.js';
+import { weekView } from '../core/week.js';
 
-const listFor = (ctx) => shoppingList(plannedDishes(ctx.state, nextDays(7)), ctx.state.pantry);
+const listFor = (ctx) => shoppingList(weekView(ctx.state, iso()).plannedDishes, ctx.state.pantry);
 
 export function render(ctx) {
   const list = listFor(ctx);
   const pantryNames = ctx.state.pantry;
   return `
-  <h2>Lista de la compra <small>de tu plan de 7 días</small></h2>
+  <section class="hello"><p class="eyebrow">Lo planeado hasta el domingo</p><h2>Lista de la compra</h2>
+    <p class="muted small">${esc(MSG.shop())}</p></section>
   ${list.lines.length ? `
   <div class="card budget ${list.buyCost > ctx.state.settings.budget ? 'over' : ''}">Total estimado: <b>${euro(list.buyCost)}</b> · presupuesto ${euro(ctx.state.settings.budget)}
-    <small>Precios orientativos: ajústalos a tu súper abajo ✏️</small></div>
+    <small class="block">Precios orientativos: ajústalos a lo que pagas en el Eroski o el Mercadona.</small></div>
   <ul class="shop">${list.lines.map((l) => `<li class="${ctx.state.bought.includes(l.food) ? 'done' : ''}">
     <label><input type="checkbox" data-change="bought" data-food="${l.food}" ${ctx.state.bought.includes(l.food) ? 'checked' : ''}>
-      <span>${GROUP_LABELS[l.group].split(' ')[0]} ${esc(l.name)}</span></label>
+      <span>${esc(l.name)}</span></label>
     <small>${l.packs} × ${l.packGrams} g · ${euro(l.buyCost)}</small>
     <button class="ghost" data-action="have" data-food="${l.food}" title="Ya lo tengo">🏠</button></li>`).join('')}</ul>
-  <div class="actions"><button class="primary" data-action="share">📤 Compartir lista</button>
-    <button data-action="stock">✔ Comprado → a la despensa</button></div>`
-    : '<p class="muted">Planifica algunas comidas en «Semana» y aquí aparecerá lo que tienes que comprar 🛒</p>'}
-  ${pantryNames.length ? `<h3>🏠 En casa</h3><div class="chips">${pantryNames.map((f) => `<button class="chip" data-action="unhave" data-food="${f}">${esc(FOODS[f]?.name ?? f)} ✕</button>`).join('')}</div>
+  <div class="actions"><button class="primary" data-action="share">Compartir lista</button>
+    <button data-action="stock">Comprado → a la despensa</button></div>`
+    : '<p class="muted">Planifica algunas comidas en «Semana» y aquí aparecerá lo que tienes que comprar.</p>'}
+  ${pantryNames.length ? `<h3>En casa</h3><div class="chips">${pantryNames.map((f) => `<button class="chip" data-action="unhave" data-food="${f}">${esc(FOODS[f]?.name ?? f)} ✕</button>`).join('')}</div>
     <p class="muted small">Toca para quitar cuando se acabe.</p>` : ''}
   ${priceEditor(ctx, list)}`;
 }
@@ -33,7 +34,7 @@ function priceEditor(ctx, list) {
   const inList = new Set(list.lines.map((l) => l.food));
   const foods = Object.values(FOODS).sort((a, b) => (inList.has(b.id) - inList.has(a.id)) || a.name.localeCompare(b.name));
   return `<details class="card prices-box" ${ctx.params.pricesOpen ? 'open' : ''}>
-    <summary>✏️ Precios de mi súper</summary>
+    <summary>Precios de mi súper (Eroski, Mercadona…)</summary>
     <p class="muted small">Pon lo que pagas por el envase que compras. Lo de tu lista sale primero.</p>
     <input id="price-search" type="search" placeholder="Buscar alimento…">
     <ul class="prices">${foods.map((f) => {
@@ -83,7 +84,7 @@ export const actions = {
   },
   share: async (ctx) => {
     const list = listFor(ctx);
-    const text = `🛒 Compra de ${PERSONAL.nickname}\n${list.lines.map((l) => `- ${l.name} (${l.packs} × ${l.packGrams} g)`).join('\n')}\nTotal ≈ ${euro(list.buyCost)}`;
+    const text = `🛒 Compra de ${PERSONAL.nickname} (rumbo al Mercadona… o al Eroski)\n${list.lines.map((l) => `- ${l.name} (${l.packs} × ${l.packGrams} g)`).join('\n')}\nTotal ≈ ${euro(list.buyCost)}`;
     if (navigator.share) await navigator.share({ text }).catch(() => {});
     else { await navigator.clipboard.writeText(text); ctx.toast('Lista copiada 📋'); }
   },

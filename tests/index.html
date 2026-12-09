@@ -7,9 +7,12 @@ import { parseMealText } from '../src/core/parser.js';
 import { sumItems, recipeItems, periodSummary } from '../src/core/nutrition.js';
 import { recommend, personalize, buildDish } from '../src/core/recommender.js';
 import { shoppingList } from '../src/core/shopping.js';
-import { parseImport, exportJson, DEFAULT_STATE, addDays } from '../src/core/state.js';
+import { parseImport, exportJson, DEFAULT_STATE, addDays, migrate } from '../src/core/state.js';
 import { applyUserData, findRecipe, allRecipes } from '../src/core/catalog.js';
 import { evaluateWeek, rewardStatus, mondayOf } from '../src/core/rewards.js';
+import { weekView, nutrientNeeds } from '../src/core/week.js';
+import { FACTS } from '../src/data/facts.js';
+import { MSG } from '../src/personal/config.js';
 import { RECIPES } from '../src/data/recipes.js';
 import { FOODS } from '../src/data/foods.js';
 
@@ -126,6 +129,57 @@ test('premio: 2 semanas buenas -> 1 vale; canjear lo consume', () => {
   eq([st.good, st.earned, st.available], [2, 1, 1]);
   eq(rewardStatus({ log, rewardsRedeemed: [{}] }, reward, '2026-12-08').available, 0);
   eq(mondayOf('2026-12-08'), '2026-12-07');
+});
+
+test('parser: platos con «con» y café con leche', () => {
+  eq(parseMealText('lentejas con chorizo y una manzana verde').items.map((i) => i.food), ['lentejas_chorizo', 'manzana_verde']);
+  eq(parseMealText('café con leche de soja').items.map((i) => i.food), ['cafe', 'leche_soja']);
+});
+test('recetas: cantidades por ingrediente', () => {
+  const r = findRecipe('huevos_pan_tomate');
+  eq(recipeItems(r, { removed: [2], grams: { 0: 165 } }).map((i) => [i.food, i.grams]), [['huevo', 165], ['pan', 60], ['aceite', 5]]);
+  ok(buildDish(r, { grams: { 0: 165 } }).totals.protein > buildDish(r, {}).totals.protein, 'más huevo, más proteína');
+});
+test('platos de Maider: todos están', () => {
+  for (const f of ['manzana_verde', 'manzana', 'carrilleras', 'pure_patata', 'sopa_fideos', 'dorada', 'lubina', 'contramuslo', 'nachos', 'crema_agria',
+    'leche_soja', 'leche_avena', 'leche', 'leche_fresca', 'lentejas_chorizo', 'alubias_chorizo', 'lasana', 'berenjena_gratinada', 'calabacin', 'tortilla_patata',
+    'ravioli', 'proteina', 'hummus', 'rabas', 'helado', 'churro', 'hamburguesa_calle', 'croquetas', 'sardinas', 'philadelphia', 'queso_fresco', 'queso_cottage']) ok(FOODS[f], `falta ${f}`);
+  ok(allRecipes().filter((r) => r.moi).length >= 30, 'faltan platos de Moi');
+});
+test('notas: 1 estrella no se propone; migración de favoritas', () => {
+  ok(!recommend({ meal: 'picoteo', prefs: { ratings: { m_helado: 1 } } }, 99).some((d) => d.recipe.id === 'm_helado'), 'helado con 1★ propuesto');
+  eq(migrate({ settings: { favorites: ['m_helado'] } }).ratings, { m_helado: 5 });
+});
+test('semana: lunes a domingo, lo comido fijo y lo pasado no se planea', () => {
+  const entry = (date, meal, items) => ({ id: date + meal, date, meal, label: 'x', items, totals: sumItems(items).totals, groups: [] });
+  const state = {
+    log: [entry('2026-12-08', 'comida', [{ food: 'huevo', grams: 110 }]), entry('2026-12-10', 'desayuno', [{ food: 'pan', grams: 60 }])],
+    plan: {
+      '2026-12-08': { cena: { recipeId: 'salmon_brocoli', custom: {} } },
+      '2026-12-10': { desayuno: { recipeId: 'avena_leche', custom: {} }, comida: { recipeId: 'pasta_atun', custom: {} } },
+      '2026-12-12': { cena: { recipeId: 'salmon_brocoli', custom: { grams: { 0: 200 } } } },
+    },
+    completeDays: {},
+  };
+  const v = weekView(state, '2026-12-10');
+  eq([v.dates[0], v.dates[6]], ['2026-12-07', '2026-12-13']);
+  eq(v.plannedDishes.map((d) => d.recipe.id), ['pasta_atun', 'salmon_brocoli']);
+  ok(v.days[1].slots.find((s) => s.meal === 'comida').fixed && !v.days[1].editable, 'martes fijo');
+  ok(v.days[3].slots.find((s) => s.meal === 'desayuno').fixed, 'desayuno de hoy fijo');
+  ok(Math.abs(v.eatenCost - (3.5 * 0.11 + 3 * 0.06)) < 0.011, `coste comido ${v.eatenCost}`);
+  ok(Math.abs(v.plannedCost - v.plannedDishes.reduce((a, d) => a + d.cost, 0)) < 0.01, 'coste planeado');
+  ok(v.plannedDishes[1].items[0].grams === 200, 'cantidades del plan');
+  state.completeDays['2026-12-10'] = true;
+  eq(weekView(state, '2026-12-10').plannedDishes.length, 1);
+});
+test('necesidades: ordena de más a menos urgente', () => {
+  const needs = nutrientNeeds({ protein: 50, fiber: 5, calcium: 900, iron: 1, vitC: 95, b12: 4, folate: 330, vitD: 15, potassium: 3500 });
+  eq(needs.map((n) => n.key), ['iron', 'fiber']);
+});
+test('frases: 100 datos y uno fijo por día', () => {
+  ok(FACTS.length >= 100, `solo ${FACTS.length}`);
+  eq(MSG.fact('2026-12-09'), MSG.fact('2026-12-09'));
+  ok(MSG.fact('2026-12-09') !== MSG.fact('2026-12-10'), 'debería cambiar cada día');
 });
 
 const fails = results.filter((r) => r.startsWith('✘')).length;

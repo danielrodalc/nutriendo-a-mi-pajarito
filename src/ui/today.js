@@ -1,110 +1,86 @@
 import { MEALS } from '../data/recipes.js';
-import { NUTRIENTS, NUTRIENT_TIPS, WEEKLY_GROUP_GOALS } from '../data/references.js';
-import { MSG, REWARD } from '../personal/config.js';
+import { FOODS } from '../data/foods.js';
+import { MSG } from '../personal/config.js';
 import { iso } from '../core/state.js';
-import { recipeItems } from '../core/nutrition.js';
-import { buildDish, personalize } from '../core/recommender.js';
+import { sumTotals } from '../core/nutrition.js';
 import { findRecipe } from '../core/catalog.js';
-import { dishCard, esc } from './components.js';
+import { buildDish } from '../core/recommender.js';
+import { esc, nutrientsBlock, meta } from './components.js';
 
 export const mealByHour = (h = new Date().getHours()) => (h < 11 ? 'desayuno' : h < 17 ? 'comida' : h < 23 ? 'cena' : 'picoteo');
+const longDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+const itemsText = (items = []) => items.map((i) => `${FOODS[i.food]?.name ?? i.food} ${Math.round(i.grams)} g`).join(' · ');
 
-function nudges(ctx) {
-  const out = [];
-  const todayLog = ctx.state.log.filter((e) => e.date === iso());
-  if (!todayLog.length && new Date().getHours() >= 13) out.push(MSG.nothingToday());
-  const s = ctx.weekSummary();
-  const gap = s.gaps[0];
-  if (gap) out.push(MSG.gap(NUTRIENTS[gap].label, NUTRIENT_TIPS[gap]));
-  else if (s.loggedDays.length >= 3) {
-    const [g, goal] = Object.entries(WEEKLY_GROUP_GOALS).sort(([a, ga], [b, gb]) => s.groups[a] / ga.perWeek - s.groups[b] / gb.perWeek)[0];
-    if (s.groups[g] / goal.perWeek < 0.3) out.push(MSG.group(goal.label, goal.tip));
-  }
-  return out;
+function plannedDish(ctx, date, meal) {
+  const p = ctx.state.plan[date]?.[meal];
+  const recipe = p && findRecipe(p.recipeId);
+  return recipe ? buildDish(recipe, p.custom ?? {}) : null;
 }
 
-function habitual(ctx) {
-  const seen = new Map();
-  for (const e of [...ctx.state.log].reverse()) if (!seen.has(e.label)) seen.set(e.label, e);
-  return [...seen.values()].slice(0, 6);
+function mealSection(ctx, m, entries, closed, today) {
+  const kcal = Math.round(entries.reduce((s, e) => s + (e.totals.kcal ?? 0), 0));
+  const planned = !entries.length && !closed && plannedDish(ctx, today, m.id);
+  return `<section class="meal">
+    <div class="meal-head"><h3>${m.label}</h3>
+      <span class="muted small">${entries.length ? `${kcal} kcal` : ''}</span>
+      ${closed ? '' : `<button class="ghost small" data-action="add" data-meal="${m.id}">+ Añadir</button>`}</div>
+    ${entries.length ? `<ul class="rows">${entries.map((e) => `<li>
+        <span class="grow">${esc(e.label)}<small class="block">${esc(itemsText(e.items))}</small></span>
+        <span class="muted small">${entries.length > 1 ? `${Math.round(e.totals.kcal)} kcal` : ''}</span>
+        ${closed ? '' : `<button class="ghost icon" data-action="del" data-id="${e.id}" aria-label="Borrar">✕</button>`}</li>`).join('')}</ul>`
+    : planned ? `<div class="planned"><span class="grow">Planeado: ${planned.recipe.emoji} ${esc(planned.recipe.name)}<small class="block">${meta(planned)}</small></span>
+        <button class="small" data-action="eat-plan" data-meal="${m.id}">Me lo he comido</button></div>`
+      : '<p class="muted small empty">Nada apuntado</p>'}
+  </section>`;
 }
 
 export function render(ctx) {
-  const meal = ctx.params.meal ?? mealByHour();
-  const todayLog = ctx.state.log.filter((e) => e.date === iso());
-  const planned = ctx.state.plan[iso()]?.[meal];
-  const plannedRecipe = planned && findRecipe(planned.recipeId);
-  const recs = ctx.recommend(meal);
-  const complete = !!ctx.state.completeDays[iso()];
-  const rw = ctx.reward();
+  const today = iso();
+  const log = ctx.state.log.filter((e) => e.date === today);
+  const totals = sumTotals(log.map((e) => e.totals));
+  const closed = !!ctx.state.completeDays[today];
 
   return `
-  <section class="hello"><p>${esc(MSG.greeting(new Date().getHours()))}</p></section>
-  ${nudges(ctx).map((n) => `<div class="nudge">🐦 ${esc(n)}</div>`).join('')}
-  <button class="card reward-mini" data-tab="progress">
-    ${rw.available ? `🎟 <b>¡Tienes un vale para ${esc(REWARD.prize)}!</b> Toca para canjearlo.` : `🎟 <b>Reto premio</b>: ${rw.towardsNext}/${REWARD.weeksNeeded} semanas buenas
-    <span class="checks">${rw.current.checks.map((c) => `<span class="${c.ok ? 'ok' : ''}">${c.ok ? '✅' : '⬜'} ${esc(c.label)} ${c.value}/${c.goal}</span>`).join('')}</span>`}
-  </button>
-
-  <section class="card quick">
-    <label for="quick">¿Qué has comido? <small>(escribe o usa el micro del teclado 🎤)</small></label>
-    <div class="row"><input id="quick" placeholder="dos huevos con pan y un kiwi" autocomplete="off">
-      <button class="primary" data-action="quick-log">Apuntar</button></div>
-    ${habitual(ctx).length ? `<div class="chips repeat">${habitual(ctx).map((e) => `<button class="chip" data-action="repeat" data-id="${e.id}">↺ ${esc(e.label)}</button>`).join('')}</div>` : ''}
+  <section class="hello">
+    <p class="eyebrow">${longDate(today)}</p>
+    <h2>${esc(MSG.greeting(new Date().getHours(), today))}</h2>
+    <p class="love">${esc(MSG.love(today))}</p>
   </section>
 
-  <div class="tabs">${MEALS.map((m) => `<button class="${m.id === meal ? 'active' : ''}" data-action="meal" data-meal="${m.id}">${m.emoji} ${m.label}</button>`).join('')}</div>
+  <section class="card fact"><p class="label">Dato del día</p><p>${esc(MSG.fact(today))}</p></section>
 
-  ${plannedRecipe ? `<h2>📅 Tenías planeado</h2>${dishCard({ ...buildDish(plannedRecipe, planned.custom), reasons: [] }, '★')}` : ''}
-  <h2>Ideas para ${MEALS.find((m) => m.id === meal).label.toLowerCase()} <small>de mejor a peor</small></h2>
-  ${recs.length ? recs.map((d, i) => dishCard(d, i + 1, `<button data-action="fav" data-id="${d.recipe.id}">${ctx.state.settings.favorites.includes(d.recipe.id) ? '💛' : '🤍'}</button>`)).join('') : `<p class="muted">${MSG.noOptions()}</p>`}
+  ${closed ? '<div class="banner">Día cerrado ✓ <button class="ghost small" data-action="reopen">Reabrir</button></div>' : ''}
 
-  <h2>Hoy has picoteado</h2>
-  ${todayLog.length ? `<ul class="entries">${todayLog.map((e) => `<li><span>${MEALS.find((m) => m.id === e.meal)?.emoji ?? ''} ${esc(e.label)}</span>
-    <button class="ghost" data-action="del" data-id="${e.id}" aria-label="Borrar">✕</button></li>`).join('')}</ul>` : '<p class="muted">Nada todavía. ¡El nido espera! 🪺</p>'}
-  <label class="toggle"><input type="checkbox" data-change="complete" ${complete ? 'checked' : ''}> Hoy lo he apuntado todo <small>(solo así calculo qué falta)</small></label>`;
+  <h3 class="label">Lo que has comido</h3>
+  <div class="card meals">${MEALS.map((m) => mealSection(ctx, m, log.filter((e) => e.meal === m.id), closed, today)).join('')}</div>
+
+  <h3 class="label">Nutrientes de hoy <small>frente a la referencia diaria</small></h3>
+  <section class="card">${nutrientsBlock(totals)}
+    <p class="muted small">Referencias orientativas para mujer adulta (EFSA y etiquetado UE). No es consejo médico.</p></section>
+
+  ${closed ? '' : `<button class="primary big" data-action="close-day" ${log.length ? '' : 'disabled'}>Cerrar día</button>
+  <p class="muted small center">Ciérralo cuando lo hayas apuntado todo: queda guardado y cuenta para tus medias.</p>`}`;
 }
 
 export const actions = {
-  meal: (ctx, el) => ctx.go('today', { meal: el.dataset.meal }),
-  'quick-log': (ctx) => {
-    const text = document.querySelector('#quick').value.trim();
-    if (text) ctx.go('log', { text, meal: ctx.params.meal ?? mealByHour() });
-  },
-  repeat: async (ctx, el) => {
-    const e = ctx.state.log.find((x) => x.id === el.dataset.id);
-    await ctx.addEntry({ meal: ctx.params.meal ?? mealByHour(), label: e.label, recipeId: e.recipeId, items: structuredClone(e.items) });
-    ctx.render();
-  },
-  'eat-recipe': async (ctx, el) => {
-    const meal = ctx.params.meal ?? mealByHour();
-    const recipe = findRecipe(el.dataset.id);
-    const planned = ctx.state.plan[iso()]?.[meal];
-    const custom = planned?.recipeId === recipe.id ? planned.custom : personalize(recipe, ctx.prefs());
-    await ctx.addEntry({ meal, label: recipe.name, recipeId: recipe.id, items: recipeItems(recipe, custom ?? {}) });
-    ctx.render();
-  },
-  'open-recipe': (ctx, el) => {
-    const meal = ctx.params.meal ?? mealByHour();
-    const recipe = findRecipe(el.dataset.id);
-    const planned = ctx.state.plan[iso()]?.[meal];
-    const isPlanned = planned?.recipeId === recipe.id;
-    const custom = isPlanned ? planned.custom : personalize(recipe, ctx.prefs());
-    ctx.openRecipe(recipe.id, { meal, custom: structuredClone(custom ?? { removed: [], swaps: {} }), ...(isPlanned ? { planDate: iso(), planMeal: meal } : {}) });
-  },
-  fav: async (ctx, el) => {
-    const favs = ctx.state.settings.favorites;
-    const i = favs.indexOf(el.dataset.id);
-    i >= 0 ? favs.splice(i, 1) : favs.push(el.dataset.id);
+  add: (ctx, el) => ctx.go('log', { meal: el.dataset.meal }),
+  del: (ctx, el) => ctx.removeEntry(el.dataset.id),
+  'eat-plan': async (ctx, el) => {
+    const today = iso(), meal = el.dataset.meal;
+    const dish = plannedDish(ctx, today, meal);
+    if (!dish) return;
+    const entry = await ctx.addEntry({ meal, label: dish.recipe.name, recipeId: dish.recipe.id, items: dish.items });
+    if (entry) delete ctx.state.plan[today][meal];
     await ctx.save(); ctx.render();
   },
-  del: (ctx, el) => ctx.removeEntry(el.dataset.id),
-  complete: async (ctx, el) => {
-    if (el.checked) ctx.state.completeDays[iso()] = true; else delete ctx.state.completeDays[iso()];
-    await ctx.save(); ctx.toast(el.checked ? '¡Gracias, pajarito! 🪶' : 'Vale, día parcial');
+  'close-day': async (ctx) => {
+    ctx.state.completeDays[iso()] = true;
+    await ctx.save();
+    ctx.celebrate(MSG.closed(), 3000);
+    ctx.render();
+  },
+  reopen: async (ctx) => {
+    delete ctx.state.completeDays[iso()];
+    await ctx.save(); ctx.render(); ctx.toast('Día reabierto');
   },
 };
-
-export function mounted() {
-  document.querySelector('#quick')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-action="quick-log"]').click(); });
-}

@@ -3,16 +3,16 @@
 App web instalable (PWA) para que Moi coma variado y suficiente, con recetas de 5–15 minutos, sin cuotas ni servidores. Todo se guarda en su móvil.
 
 ## Funciones
-- **Hoy**: tres ideas por comida, ordenadas de mejor a peor y explicadas (tiempo, dificultad, coste, proteína, fibra y micronutrientes). Registro rápido por texto o dictado, «repetir» con un toque, deshacer y progreso del reto.
-- **Apuntar**: entiende frases como «dos huevos con pan y un kiwi» y deja ajustar las raciones.
-- **Recetas**: más de 80 recetas sencillas, con buscador y filtros (comida, ≤5 min, favoritas, mías).
-  - Cualquier ingrediente se puede quitar o cambiar por otro del mismo tipo. **La app recuerda sus cambios** para esa receta, por ejemplo «salmón sin espinacas».
-  - 🚫 «No me gusta nunca» lo quita de todas las recetas; si es el ingrediente principal y no tiene alternativa, esa receta deja de proponerse.
-  - ✏️ Moi puede crear sus recetas, hacer «su versión» de cualquier receta y añadir ingredientes que no estén en la lista (con precio y, si quiere, nutrientes de la etiqueta).
-- **Semana**: rellena huecos automáticamente buscando variedad, reaprovechando ingredientes y respetando el presupuesto.
-- **Compra**: lista de envases, coste estimado, despensa («ya lo tengo»), opción de compartir y **✏️ precios de su súper** (precio y tamaño del envase).
-- **Nido**: variedad semanal (AESAN), medias de nutrientes solo con días completos (referencias de EFSA), logros y **🎟 premio**: cada 2 semanas buenas (no hace falta que sean seguidas) gana un vale para una cena o comida contigo. Al canjearlo te envía un mensaje.
-- **Ajustes** (⚙️ arriba a la derecha): nombre, presupuesto, tiempo máximo, alimentos excluidos, fotos, recordatorios en el calendario (.ics) y copia de seguridad.
+Barra inferior minimalista: **Hoy · Ideas · Semana · Recetas · Más**.
+- **Hoy**: saludo y mensaje del día (Moi, bolita, mi pajarito…), **dato del día** sobre alimentación (101 que rotan), resumen de lo que ha desayunado, comido, cenado y picoteado (con alimentos y gramos), y **macros y micros que lleva** frente a la referencia diaria. Si algo estaba planeado para hoy, se marca como comido con un toque. **Cerrar día** lo deja guardado y bloqueado (se puede reabrir) y cuenta para las medias.
+- **Ideas**: sugerencias para la siguiente comida y **por qué** (qué nutrientes lleva bajos hoy y qué grupos van por detrás esta semana).
+- **Semana** (lunes a domingo): lo ya apuntado sale **fijo**; los días pasados solo permiten apuntar lo olvidado. Desde hoy al domingo cada hueco se puede **Sugerir** o **Elegir** (buscador + filtro por nota), y al abrirlo se **ajustan los gramos de cada ingrediente**. Muestra el **coste de lo comido hasta ahora y de lo que queda** (no de la compra) y los **nutrientes de la semana** (comido + planeado, frente a la referencia × 7). El plan se guarda.
+- **Recetas**: más de 110 recetas sencillas, con buscador y filtros por comida, **nota (★5, ★4+, sin nota)**, «Mis platos» (los 32 platos que ya come Maider), creadas por ella y ≤5 min.
+  - **Nota de 1 a 5 estrellas** en cada receta: las de 4–5 se proponen más y las de 1 dejan de proponerse.
+  - Cualquier ingrediente se puede quitar o cambiar por otro del mismo tipo; la app **recuerda los cambios** para esa receta. 🚫 «No me gusta nunca» lo quita de todas.
+  - Puede crear sus recetas, hacer «su versión» de cualquiera y añadir ingredientes nuevos.
+- **Apuntar** (desde Hoy o Más): entiende frases como «lentejas con chorizo y una manzana verde» o «café con leche de soja» y deja ajustar las raciones. Con café sale «¡Extra extra! ☕».
+- **Más**: Compra (de lo planeado hasta el domingo, despensa y precios de su súper, Eroski o Mercadona), Nido (medias, variedad AESAN, logros y **🎟 premio**: cada 2 semanas buenas, una cena o comida con Dani) y Ajustes (nombre, presupuesto, exclusiones, fotos, recordatorios .ics y copia de seguridad).
 
 ## Probar en el ordenador
 ```powershell
@@ -43,14 +43,15 @@ Es la misma app y la misma URL en los tres; solo cambia cómo se instala y algun
 **Importante:** los datos se guardan en cada dispositivo por separado; el móvil y el ordenador no se sincronizan. Para pasarlos de uno a otro: Ajustes → Exportar en uno e Importar en el otro.
 
 ## Personalizar
-- Textos, apodo, mensajes, logros y **reglas del premio** (`REWARD`): [src/personal/config.js](src/personal/config.js).
+- Apodos, mensajes de Dani, bromas del súper, logros y **reglas del premio** (`REWARD`): [src/personal/config.js](src/personal/config.js).
+- Datos del día: [src/data/facts.js](src/data/facts.js).
 - Fotos incluidas en la app: copia los archivos en `assets/photos/` y añade sus nombres a `bundledPhotos`. **Ojo:** si el repositorio es público, esas fotos serán públicas; si prefieres mantenerlas privadas, súbelas desde *Ajustes* en el móvil.
-- Alimentos: [src/data/foods.js](src/data/foods.js). Recetas: [src/data/recipes.js](src/data/recipes.js).
+- Alimentos: [src/data/foods.js](src/data/foods.js). Recetas: [src/data/recipes.js](src/data/recipes.js) (los platos de Maider van al final, marcados con `moi`).
 
 ## Arquitectura
 ```
-src/data/      catálogo de alimentos, recetas y referencias (datos puros)
-src/core/      lógica sin interfaz: nutrición, parser, recomendador, catálogo (recetas y precios de Moi), premio, compra, estado y almacenamiento (IndexedDB)
+src/data/      catálogo de alimentos, recetas, referencias y datos del día (datos puros)
+src/core/      lógica sin interfaz: nutrición, parser, recomendador, catálogo (recetas y precios de Moi), semana (lunes a domingo), premio, compra, estado y almacenamiento (IndexedDB)
 src/ui/        una vista por pestaña y componentes compartidos
 src/personal/  todo lo personal y divertido
 src/app.js     arranque, navegación y acciones comunes
