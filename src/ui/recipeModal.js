@@ -3,8 +3,8 @@ import { FOODS } from '../data/foods.js';
 import { findRecipe } from '../core/catalog.js';
 import { buildDish } from '../core/recommender.js';
 import { iso } from '../core/state.js';
-import { weekView } from '../core/week.js';
-import { esc, meta, dayName, recipeToForm, stars, nutrientsBlock } from './components.js';
+import { weekView, dayPicture } from '../core/week.js';
+import { esc, meta, dayName, recipeToForm, stars, nutrientsBlock, dayImpact } from './components.js';
 
 // Opciones de cambio: alternativas pensadas + cualquier alimento del mismo grupo.
 const swapOptions = (ing, excluded) => [...new Set([ing.food, ...ing.alts,
@@ -22,6 +22,9 @@ export function render(ctx) {
   const excluded = ctx.state.settings.excluded;
   const canEat = !m.planDate || m.planDate === iso();
   const days = planDays(ctx);
+  const day = m.planDate ?? m.day ?? days[0];
+  const meal = m.planMeal ?? m.meal ?? 'comida';
+  const pic = day && dayPicture(ctx.state, day, meal);
 
   return `<div class="sheet">
     <button class="ghost close" data-action="close" aria-label="Cerrar">✕</button>
@@ -46,13 +49,14 @@ export function render(ctx) {
     ${dish.changes.length || Object.keys(m.custom.grams ?? {}).length ? '<button class="ghost small" data-action="reset">↺ Volver a la receta original</button>' : ''}
 
     <details><summary>Pasos</summary><ol>${recipe.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
-    <details ${m.planDate ? 'open' : ''}><summary>Nutrientes de este plato</summary>${nutrientsBlock(dish.totals, { highlight: false })}
+    ${pic ? `<h4 class="label">Tu día ${dayName(day)} con este plato</h4>${dayImpact(pic, dish.totals)}` : ''}
+    <details><summary>Nutrientes de este plato</summary>${nutrientsBlock(dish.totals, { highlight: false })}
       ${dish.partial.length ? '<p class="muted small">Algún ingrediente no tiene todos los datos: estos números se quedan cortos.</p>' : ''}</details>
 
     <div class="actions">
       ${canEat ? '<button class="primary" data-action="eat">Me lo he comido</button>' : ''}
-      ${m.planDate ? '' : `${days.length ? `<select id="plan-day">${days.map((d) => `<option value="${d}">${dayName(d)}</option>`).join('')}</select>
-      <select id="plan-meal">${MEALS.map((x) => `<option value="${x.id}" ${x.id === m.meal ? 'selected' : ''}>${x.label}</option>`).join('')}</select>
+      ${m.planDate ? '' : `${days.length ? `<select id="plan-day" data-change="day">${days.map((d) => `<option value="${d}" ${d === day ? 'selected' : ''}>${dayName(d)}</option>`).join('')}</select>
+      <select id="plan-meal" data-change="meal">${MEALS.map((x) => `<option value="${x.id}" ${x.id === meal ? 'selected' : ''}>${x.label}</option>`).join('')}</select>
       <button data-action="plan">Al plan</button>` : ''}`}
       ${m.planDate ? '<button data-action="close">Guardar</button>' : ''}
     </div>
@@ -100,6 +104,8 @@ export const actions = {
     await remember(ctx);
   },
   reset: async (ctx) => { ctx.modal.custom = { removed: [], swaps: {}, grams: {} }; await remember(ctx); },
+  day: (ctx, el) => { ctx.modal.day = el.value; },
+  meal: (ctx, el) => { ctx.modal.meal = el.value; },
   never: async (ctx, el) => {
     const f = el.dataset.food;
     if (!confirm(`¿Quitar «${FOODS[f].name}» de todas las recetas? Se puede deshacer en Ajustes.`)) return;

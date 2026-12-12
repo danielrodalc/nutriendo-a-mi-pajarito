@@ -6,6 +6,7 @@ import { buildDish } from './recommender.js';
 import { sumTotals, itemsCost, groupCounts } from './nutrition.js';
 import { MEALS } from '../data/recipes.js';
 import { NUTRIENTS, MICROS, WEEKLY_GROUP_GOALS } from '../data/references.js';
+import { extraRefs, sportsKcal } from './targets.js';
 
 export const weekDates = (today = iso()) => Array.from({ length: 7 }, (_, i) => addDays(mondayOf(today), i));
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -31,6 +32,7 @@ export function weekView(state, today = iso()) {
       plannedTotals: sumTotals(planned.map((d) => d.totals)),
       eatenCost: round2(entries.reduce((a, e) => a + itemsCost(e.items ?? []), 0)),
       plannedCost: round2(planned.reduce((a, d) => a + d.cost, 0)),
+      extra: extraRefs(sportsKcal(state.sports, [date])),
     };
   });
   const entries = days.flatMap((d) => d.slots.flatMap((s) => s.entries));
@@ -44,12 +46,21 @@ export function weekView(state, today = iso()) {
     plannedTotals: sumTotals(days.map((d) => d.plannedTotals)),
     eatenCost: round2(days.reduce((a, d) => a + d.eatenCost, 0)),
     plannedCost: round2(days.reduce((a, d) => a + d.plannedCost, 0)),
+    extra: extraRefs(sportsKcal(state.sports, dates)),
   };
 }
 
-/** Nutrientes (micros, proteína y fibra) por debajo de lo esperado, de más a menos urgente. */
+/** Cómo va un día (comido + planeado en otros huecos) para ver el efecto de un plato en el hueco «meal». */
+export function dayPicture(state, date, meal, today = iso()) {
+  const day = weekView(state, today).days.find((d) => d.date === date);
+  if (!day) return null;
+  const others = day.slots.filter((s) => s.planned && s.meal !== meal).map((s) => s.planned.totals);
+  return { totals: sumTotals([day.eatenTotals, ...others]), extra: day.extra };
+}
+
+/** Nutrientes importantes (proteína, fibra y micros clave) por debajo de lo esperado, de más a menos urgente. */
 export function nutrientNeeds(totals, ref = 1, threshold = 0.8) {
-  return ['protein', 'fiber', ...MICROS]
+  return ['protein', 'fiber', ...MICROS].filter((k) => NUTRIENTS[k].core !== false)
     .map((k) => [k, (totals[k] ?? 0) / (NUTRIENTS[k].ref * ref)])
     .filter(([, pct]) => pct < threshold)
     .sort((a, b) => a[1] - b[1])

@@ -1,12 +1,13 @@
 ﻿// Caché del "esqueleto" de la app para que funcione sin conexión. Sube VERSION al publicar cambios.
-const VERSION = 'pajarito-v3';
+const VERSION = 'pajarito-v4';
 const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'assets/icon.svg',
   'src/app.js', 'src/core/nutrition.js', 'src/core/parser.js', 'src/core/recommender.js', 'src/core/shopping.js',
-  'src/core/state.js', 'src/core/store.js', 'src/core/reminders.js', 'src/core/catalog.js', 'src/core/rewards.js', 'src/core/week.js', 'src/data/foods.js', 'src/data/recipes.js', 'src/data/facts.js',
+  'src/core/state.js', 'src/core/store.js', 'src/core/reminders.js', 'src/core/catalog.js', 'src/core/rewards.js', 'src/core/week.js',
+  'src/core/targets.js', 'src/core/history.js', 'src/data/foods.js', 'src/data/recipes.js', 'src/data/facts.js', 'src/data/sports.js',
   'src/data/references.js', 'src/personal/config.js', 'src/ui/components.js', 'src/ui/today.js', 'src/ui/log.js',
   'src/ui/week.js', 'src/ui/shop.js', 'src/ui/progress.js', 'src/ui/settings.js', 'src/ui/recipeModal.js', 'src/ui/recipes.js', 'src/ui/recipeForm.js',
-  'src/ui/ideas.js', 'src/ui/more.js', 'src/ui/picker.js',
+  'src/ui/ideas.js', 'src/ui/more.js', 'src/ui/picker.js', 'src/ui/sports.js', 'src/ui/calendar.js',
 ];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));

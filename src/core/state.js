@@ -2,8 +2,9 @@ import * as store from './store.js';
 
 export const DEFAULT_STATE = {
   schema: store.SCHEMA_VERSION,
-  settings: { name: 'Moi', budget: 50, maxTotal: 30, excluded: [], favorites: [], humor: true, reminderTimes: ['10:00', '14:30', '21:30'] },
+  settings: { name: 'Moi', budget: 50, maxTotal: 30, excluded: [], favorites: [],   humor: true, age: 30, weight: 60, reminderTimes: ['10:00', '14:30', '21:30'] },
   log: [],            // { id, date, meal, label, recipeId?, items, totals, partial, groups, at }
+  sports: [],         // { id, date, sport, minutes, kcal } -> deporte hecho o planeado (kcal = extra sobre el reposo)
   completeDays: {},   // { 'YYYY-MM-DD': true } -> días cerrados («Cerrar día»: lo apuntó todo)
   plan: {},           // { 'YYYY-MM-DD': { comida: { recipeId, custom: { removed, swaps, grams } } } }
   ratings: {},        // { recipeId: 1..5 } -> nota de Moi

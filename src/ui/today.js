@@ -3,9 +3,11 @@ import { FOODS } from '../data/foods.js';
 import { MSG } from '../personal/config.js';
 import { iso } from '../core/state.js';
 import { sumTotals } from '../core/nutrition.js';
+import { extraRefs, sportsKcal } from '../core/targets.js';
 import { findRecipe } from '../core/catalog.js';
 import { buildDish } from '../core/recommender.js';
 import { esc, nutrientsBlock, meta } from './components.js';
+import { sportsCard, sportActions } from './sports.js';
 
 export const mealByHour = (h = new Date().getHours()) => (h < 11 ? 'desayuno' : h < 17 ? 'comida' : h < 23 ? 'cena' : 'picoteo');
 const longDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -54,15 +56,18 @@ export function render(ctx) {
   <h3 class="label">Lo que has comido</h3>
   <div class="card meals">${MEALS.map((m) => mealSection(ctx, m, log.filter((e) => e.meal === m.id), closed, today)).join('')}</div>
 
+  ${sportsCard(ctx, [today])}
+
   <h3 class="label">Nutrientes de hoy <small>frente a la referencia diaria</small></h3>
-  <section class="card">${nutrientsBlock(totals)}
-    <p class="muted small">Referencias orientativas para mujer adulta (EFSA y etiquetado UE). No es consejo médico.</p></section>
+  <section class="card">${nutrientsBlock(totals, { extra: extraRefs(sportsKcal(ctx.state.sports, [today])) })}
+    <p class="muted small">Referencias EFSA para tu edad y peso (se cambian en Ajustes), ordenadas de más a menos importante. Las atenuadas (hidratos, grasa, vitamina C y potasio) cuentan menos: se cubren solas comiendo variado. No es consejo médico.</p></section>
 
   ${closed ? '' : `<button class="primary big" data-action="close-day" ${log.length ? '' : 'disabled'}>Cerrar día</button>
   <p class="muted small center">Ciérralo cuando lo hayas apuntado todo: queda guardado y cuenta para tus medias.</p>`}`;
 }
 
 export const actions = {
+  ...sportActions,
   add: (ctx, el) => ctx.go('log', { meal: el.dataset.meal }),
   del: (ctx, el) => ctx.removeEntry(el.dataset.id),
   'eat-plan': async (ctx, el) => {

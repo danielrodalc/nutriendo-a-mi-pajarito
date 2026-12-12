@@ -64,7 +64,7 @@ export function periodSummary(entries, dates, completeDays = {}) {
     for (const k of NUTRIENT_KEYS) avg[k] = round(tot[k] / fullDays.length);
   }
   const gaps = fullDays.length >= 2
-    ? Object.entries(NUTRIENTS).filter(([k, n]) => n.micro && n.ref && avg[k] < n.ref * 0.6).map(([k]) => k)
+    ? Object.entries(NUTRIENTS).filter(([k, n]) => n.micro && n.core !== false && n.ref && avg[k] < n.ref * 0.6).map(([k]) => k)
     : [];
   return { byDay, loggedDays, fullDays, avg, gaps, groups: groupCounts(entries.filter((e) => dates.includes(e.date))) };
 }

@@ -4,15 +4,15 @@ App web instalable (PWA) para que Moi coma variado y suficiente, con recetas de 
 
 ## Funciones
 Barra inferior minimalista: **Hoy · Ideas · Semana · Recetas · Más**.
-- **Hoy**: saludo y mensaje del día (Moi, bolita, mi pajarito…), **dato del día** sobre alimentación (101 que rotan), resumen de lo que ha desayunado, comido, cenado y picoteado (con alimentos y gramos), y **macros y micros que lleva** frente a la referencia diaria. Si algo estaba planeado para hoy, se marca como comido con un toque. **Cerrar día** lo deja guardado y bloqueado (se puede reabrir) y cuenta para las medias.
-- **Ideas**: sugerencias para la siguiente comida y **por qué** (qué nutrientes lleva bajos hoy y qué grupos van por detrás esta semana).
-- **Semana** (lunes a domingo): lo ya apuntado sale **fijo**; los días pasados solo permiten apuntar lo olvidado. Desde hoy al domingo cada hueco se puede **Sugerir** o **Elegir** (buscador + filtro por nota), y al abrirlo se **ajustan los gramos de cada ingrediente**. Muestra el **coste de lo comido hasta ahora y de lo que queda** (no de la compra) y los **nutrientes de la semana** (comido + planeado, frente a la referencia × 7). El plan se guarda.
+- **Hoy**: saludo y mensaje del día (Moi, bolita, mi pajarito…), **dato del día** sobre alimentación (101 que rotan), resumen de lo que ha desayunado, comido, cenado y picoteado (con alimentos y gramos), y **macros y micros que lleva** frente a la referencia diaria (**de más a menos importante**; hidratos, grasa, vitamina C y potasio van atenuados porque se cubren solos comiendo variado). **Deporte** (paseo, monte, body pump, correr, bici): suma las **calorías extra** (MET × peso) a la referencia del día. Si algo estaba planeado para hoy, se marca como comido con un toque. **Cerrar día** lo deja guardado y bloqueado (se puede reabrir) y cuenta para las medias.
+- **Ideas**: sugerencias para la siguiente comida y **por qué** (qué nutrientes lleva bajos hoy y qué grupos van por detrás esta semana). **Ver más ideas**, **↻ Otras ideas** y, en cada una, «Qué aporta y cómo queda el día» (barras de macros y micros con lo que suma ese plato).
+- **Semana** (lunes a domingo): lo ya apuntado sale **fijo**; los días pasados solo permiten apuntar lo olvidado. Desde hoy al domingo cada hueco se puede **Sugerir** o **Elegir** (buscador + filtro por nota), y al abrirlo se **ajustan los gramos de cada ingrediente**. Muestra el **coste de lo comido hasta ahora y de lo que queda** (no de la compra) y los **nutrientes de la semana** (comido + planeado, frente a la referencia × 7 más las calorías del **deporte** apuntado o planeado en la semana). El plan se guarda. Al abrir un plato se ve **cómo queda ese día** con él (qué barras rellena).
 - **Recetas**: más de 110 recetas sencillas, con buscador y filtros por comida, **nota (★5, ★4+, sin nota)**, «Mis platos» (los 32 platos que ya come Maider), creadas por ella y ≤5 min.
   - **Nota de 1 a 5 estrellas** en cada receta: las de 4–5 se proponen más y las de 1 dejan de proponerse.
   - Cualquier ingrediente se puede quitar o cambiar por otro del mismo tipo; la app **recuerda los cambios** para esa receta. 🚫 «No me gusta nunca» lo quita de todas.
   - Puede crear sus recetas, hacer «su versión» de cualquiera y añadir ingredientes nuevos.
 - **Apuntar** (desde Hoy o Más): entiende frases como «lentejas con chorizo y una manzana verde» o «café con leche de soja» y deja ajustar las raciones. Con café sale «¡Extra extra! ☕».
-- **Más**: Compra (de lo planeado hasta el domingo, despensa y precios de su súper, Eroski o Mercadona), Nido (medias, variedad AESAN, logros y **🎟 premio**: cada 2 semanas buenas, una cena o comida con Dani) y Ajustes (nombre, presupuesto, exclusiones, fotos, recordatorios .ics y copia de seguridad).
+- **Más**: **Calendario** (historial día a día: días **cumplidos** —≥ 80 % de energía y proteína, contando el deporte—, a medias, rachas y detalle de cada día), Compra (de lo planeado hasta el domingo, despensa y precios de su súper, Eroski o Mercadona), Nido (medias, variedad AESAN, logros y **🎟 premio**: cada 2 semanas buenas, una cena o comida con Dani) y Ajustes (nombre, **edad y peso**, presupuesto, exclusiones, fotos, recordatorios .ics y copia de seguridad).
 
 ## Probar en el ordenador
 ```powershell
@@ -51,7 +51,7 @@ Es la misma app y la misma URL en los tres; solo cambia cómo se instala y algun
 ## Arquitectura
 ```
 src/data/      catálogo de alimentos, recetas, referencias y datos del día (datos puros)
-src/core/      lógica sin interfaz: nutrición, parser, recomendador, catálogo (recetas y precios de Moi), semana (lunes a domingo), premio, compra, estado y almacenamiento (IndexedDB)
+src/core/      lógica sin interfaz: nutrición, parser, recomendador, catálogo (recetas y precios de Moi), referencias por edad y peso y deporte (targets), historial (calendario), semana (lunes a domingo), premio, compra, estado y almacenamiento (IndexedDB)
 src/ui/        una vista por pestaña y componentes compartidos
 src/personal/  todo lo personal y divertido
 src/app.js     arranque, navegación y acciones comunes

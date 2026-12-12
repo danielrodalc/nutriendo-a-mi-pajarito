@@ -40,7 +40,8 @@ const raw = [
   ['atun', 'Atún en lata al natural', ['atun', 'atun en lata'], 'pescado', ['lata', 52], 10, 156, [116, 26, 0, 1, 0, 10, 1.3, 0, 2.5, 4, 1.7, 240]],
   ['gambas', 'Gambas peladas congeladas', ['gambas', 'langostinos'], 'pescado', ['ración', 100], 12, 400, [71, 15, 0.5, 1, 0, 70, 0.5, 0, 1.1, 19, 0, 170]],
   ['salmon_ahumado', 'Salmón ahumado', ['salmon ahumado'], 'pescado', ['loncha', 20], 25, 100, [117, 18, 0, 4.3, 0, 11, 0.85, 0, 3.3, 2, 17, 175]],
-  ['pavo', 'Pavo en lonchas', ['pavo', 'fiambre de pavo', 'fiambre'], 'carne', ['loncha', 15], 10, 200, [104, 18, 2, 2.5, 0, 10, 0.7, 0, 0.4, 5, 0.2, 300]],
+  ['pavo', 'Jamón de pavo', ['jamon de pavo', 'pavo', 'fiambre de pavo', 'fiambre'], 'carne', ['loncha', 15], 10, 200, [104, 18, 2, 2.5, 0, 10, 0.7, 0, 0.4, 5, 0.2, 300]],
+  ['jamon_cocido', 'Jamón cocido', ['jamon cocido', 'jamon york', 'york'], 'carne', ['loncha', 15], 12, 150, [107, 18, 1, 3.5, 0, 8, 0.6, 0, 0.6, 3, 0.2, 290]],
   ['ternera', 'Carne picada de ternera', ['ternera', 'carne picada', 'hamburguesa', 'albondigas', 'carne'], 'carne', ['ración', 120], 9, 400, [250, 17, 0, 20, 0, 18, 2.2, 0, 2.6, 7, 0.1, 270]],
   ['lomo', 'Lomo de cerdo', ['lomo', 'cerdo', 'cinta de lomo'], 'carne', ['filete', 120], 7, 500, [143, 21, 0, 6, 0, 6, 0.8, 0.6, 0.6, 1, 0.5, 360]],
   ['garbanzos', 'Garbanzos cocidos (frasco)', ['garbanzos'], 'legumbre', ['ración', 150], 3, 400, [139, 7, 18, 2.6, 6, 40, 1.6, 1, 0, 59, 0, 180]],
@@ -92,6 +93,16 @@ const raw = [
   ['croquetas', 'Croquetas de jamón', ['croquetas', 'croqueta', 'croquetas de jamon'], 'otros', ['unidad', 30], 12, 360, [230, 7, 22, 12.5, 1, 70, 0.5, 0, 0.3, 8, 0.2, 150]],
   ['helado', 'Helado', ['helado', 'helados', 'tarrina', 'cucurucho'], 'otros', ['bola', 70], 8, 500, [207, 3.5, 24, 11, 0.7, 128, 0.1, 0.6, 0.4, 5, 0.2, 199]],
   ['churro', 'Churros', ['churro', 'churros', 'porras'], 'otros', ['unidad', 25], 10, 250, [400, 5, 45, 22, 1.5, 15, 1.5, 0, 0, 20, 0, 80]],
+  // 🥣 Desayunos y picoteo
+  ['yogur_griego', 'Yogur griego', ['yogur griego', 'griego'], 'lacteo', ['unidad', 125], 4, 500, [97, 9, 4, 5, 0, 110, 0.1, 0, 0.7, 7, 0, 141]],
+  ['queso_batido', 'Queso fresco batido', ['queso fresco batido', 'queso batido', 'batido de queso'], 'lacteo', ['ración', 125], 3, 500, [46, 8, 4, 0.2, 0, 120, 0.1, 0, 0.5, 12, 0, 150]],
+  ['corn_flakes', 'Corn flakes', ['corn flakes', 'cornflakes', 'copos de maiz'], 'cereal', ['ración', 40], 3, 500, [378, 7, 84, 0.9, 3, 5, 8, 0, 0, 200, 0, 100]],
+  ['granola', 'Granola', ['granola', 'muesli'], 'cereal', ['ración', 40], 7, 375, [450, 9, 62, 17, 7, 50, 3, 0, 0, 40, 0, 330]],
+  ['pancakes', 'Pancakes', ['pancakes', 'pancake', 'tortitas'], 'cereal', ['unidad', 45], 8, 270, [227, 6.4, 28, 10, 1, 130, 1.5, 0.1, 0.3, 30, 0.6, 140]],
+  ['pan_brioche', 'Pan estilo brioche', ['pan brioche', 'brioche', 'pan de brioche'], 'cereal', ['rebanada', 30], 4.5, 400, [350, 9, 50, 12, 2, 40, 2, 0, 0.1, 40, 0.3, 110]],
+  ['pan_semillas', 'Pan de semillas', ['pan de semillas', 'pan semillas'], 'cereal', ['rebanada', 30], 4.5, 400, [275, 11, 36, 9, 7, 70, 3, 0, 0, 50, 0, 250]],
+  ['galletas_maria', 'Galletas María', ['galletas maria', 'galleta maria', 'galletas', 'galleta', 'maria'], 'otros', ['ración', 30], 3, 400, [430, 7, 75, 11, 2.5, 40, 2, 0, 0, 20, 0, 120]],
+  ['palomitas', 'Palomitas', ['palomitas', 'palomitas de maiz'], 'cereal', ['bol', 30], 10, 300, [430, 9, 58, 18, 10, 10, 2.5, 0, 0, 20, 0, 300]],
 ];
 
 // Objeto mutable: catalog.js añade alimentos de Moi y aplica sus precios.

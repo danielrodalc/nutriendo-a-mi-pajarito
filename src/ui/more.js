@@ -3,6 +3,7 @@ import { esc } from './components.js';
 
 const LINKS = [
   ['log', 'Apuntar con texto', 'Escribe o dicta lo que has comido'],
+  ['calendar', 'Calendario', 'Tu historial día a día y los días cumplidos'],
   ['shop', 'Lista de la compra', 'De lo planeado hasta el domingo'],
   ['progress', 'Nido', 'Medias, variedad, logros y premio'],
   ['settings', 'Ajustes', 'Nombre, presupuesto, exclusiones, fotos y copias'],

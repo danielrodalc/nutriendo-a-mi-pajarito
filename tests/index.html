@@ -10,7 +10,10 @@ import { shoppingList } from '../src/core/shopping.js';
 import { parseImport, exportJson, DEFAULT_STATE, addDays, migrate } from '../src/core/state.js';
 import { applyUserData, findRecipe, allRecipes } from '../src/core/catalog.js';
 import { evaluateWeek, rewardStatus, mondayOf } from '../src/core/rewards.js';
-import { weekView, nutrientNeeds } from '../src/core/week.js';
+import { weekView, nutrientNeeds, dayPicture } from '../src/core/week.js';
+import { dailyRefs, sportKcal, extraRefs } from '../src/core/targets.js';
+import { dayReport, monthCells, streaks } from '../src/core/history.js';
+import { NUTRIENTS, MICROS } from '../src/data/references.js';
 import { FACTS } from '../src/data/facts.js';
 import { MSG } from '../src/personal/config.js';
 import { RECIPES } from '../src/data/recipes.js';
@@ -180,6 +183,55 @@ test('frases: 100 datos y uno fijo por día', () => {
   ok(FACTS.length >= 100, `solo ${FACTS.length}`);
   eq(MSG.fact('2026-12-09'), MSG.fact('2026-12-09'));
   ok(MSG.fact('2026-12-09') !== MSG.fact('2026-12-10'), 'debería cambiar cada día');
+});
+test('referencias: se ajustan a edad y peso (EFSA)', () => {
+  const a = dailyRefs({ age: 30, weight: 60 });
+  eq([a.kcal, a.protein, a.iron, a.calcium], [1870, 50, 16, 950]);
+  eq(dailyRefs({ age: 55, weight: 60 }).iron, 11);
+  eq(dailyRefs({ age: 22, weight: 60 }).calcium, 1000);
+  ok(dailyRefs({ age: 30, weight: 70 }).protein > a.protein && dailyRefs({ age: 30, weight: 70 }).kcal > a.kcal, 'más peso, más necesidades');
+});
+test('deporte: kcal extra por MET y suma a la referencia semanal', () => {
+  eq(sportKcal(60, 'correr', 30), 240);
+  eq(extraRefs(240).kcal, 240);
+  const sports = [{ date: '2026-12-08', kcal: 240 }, { date: '2026-12-10', kcal: 100 }, { date: '2026-12-20', kcal: 999 }];
+  const v = weekView({ log: [], plan: {}, completeDays: {}, sports }, '2026-12-10');
+  eq(v.extra.kcal, 340);
+  eq(v.days[1].extra.kcal, 240);
+});
+test('día con plato: suma lo comido y lo planeado en otros huecos, no el del propio hueco', () => {
+  const state = { log: [], completeDays: {}, sports: [], plan: { '2026-12-10': { comida: { recipeId: 'pasta_atun', custom: {} }, cena: { recipeId: 'salmon_brocoli', custom: {} } } } };
+  const solo = dayPicture(state, '2026-12-10', 'comida', '2026-12-10');
+  const cena = buildDish(findRecipe('salmon_brocoli'), {});
+  eq(solo.totals.kcal, Math.round(cena.totals.kcal * 10) / 10);
+  eq(dayPicture(state, '2026-12-01', 'comida', '2026-12-10'), null);
+});
+test('historial: día cumplido, a medias y rachas', () => {
+  const kcal = NUTRIENTS.kcal.ref, protein = NUTRIENTS.protein.ref;
+  const entry = (date, k, p) => ({ id: date, date, meal: 'comida', label: 'x', items: [], totals: { kcal: k, protein: p }, groups: [] });
+  const state = { completeDays: { '2026-12-02': true }, sports: [], log: [entry('2026-12-01', kcal, protein), entry('2026-12-02', kcal, protein), entry('2026-12-03', kcal / 2, protein), entry('2026-12-04', kcal, protein)] };
+  eq(['2026-12-01', '2026-12-03', '2026-12-05'].map((d) => dayReport(state, d).status), ['met', 'partial', 'empty']);
+  eq(dayReport(state, '2026-12-02').closed, true);
+  eq(streaks(state, '2026-12-04'), { current: 1, best: 2 });
+  eq(streaks(state, '2026-12-05'), { current: 1, best: 2 });
+  state.sports = [{ date: '2026-12-04', kcal: 800 }];
+  eq(dayReport(state, '2026-12-04').status, 'partial');
+  const cells = monthCells(state, 2026, 11);
+  eq([cells.filter((c) => !c).length, cells.filter(Boolean).length], [1, 31]);
+});
+test('prioridad: vitamina C, potasio, hidratos y grasa no disparan sugerencias', () => {
+  eq(nutrientNeeds({ protein: 50, fiber: 25, iron: 16, calcium: 950, vitD: 15, b12: 4, folate: 330, vitC: 0, potassium: 0 }), []);
+  eq(MICROS.slice(0, 3), ['iron', 'calcium', 'vitD']);
+});
+test('alimentos nuevos: parser reconoce los más largos primero', () => {
+  eq(parseMealText('yogur griego con granola').items.map((i) => i.food), ['yogur_griego', 'granola']);
+  eq(parseMealText('queso fresco batido, jamón cocido y jamón de pavo').items.map((i) => i.food), ['queso_batido', 'jamon_cocido', 'pavo']);
+  eq(parseMealText('galletas maria').items.map((i) => i.food), ['galletas_maria']);
+  for (const id of ['m_cereales_corn', 'm_cereales_corn_avena', 'm_pancakes', 'm_palomitas']) ok(findRecipe(id), `falta ${id}`);
+});
+test('frases: nada de «listísima»', () => {
+  for (let i = 1; i <= 28; i++) for (const d of [`2026-12-${String(i).padStart(2, '0')}`]) ok(!/listísima/i.test(MSG.love(d)), MSG.love(d));
+  for (let i = 0; i < 50; i++) ok(!/listísima/i.test(MSG.logged()), 'logged');
 });
 
 const fails = results.filter((r) => r.startsWith('✘')).length;

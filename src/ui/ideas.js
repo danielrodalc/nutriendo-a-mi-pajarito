@@ -3,12 +3,15 @@ import { NUTRIENTS } from '../data/references.js';
 import { MSG } from '../personal/config.js';
 import { iso } from '../core/state.js';
 import { sumTotals } from '../core/nutrition.js';
-import { weekView, nutrientNeeds, groupNeeds } from '../core/week.js';
+import { weekView, nutrientNeeds, groupNeeds, dayPicture } from '../core/week.js';
 import { findRecipe } from '../core/catalog.js';
 import { personalize } from '../core/recommender.js';
 import { recipeItems } from '../core/nutrition.js';
-import { dishCard, esc, lc } from './components.js';
+import { dishCard, dayImpact, esc, lc } from './components.js';
 import { mealByHour } from './today.js';
+
+const PAGE = 3;  // ideas que se ven de golpe
+const POOL = 12; // ideas entre las que se puede refrescar
 
 // Parte del día que «debería» estar comida a esta hora, para no agobiar por la mañana.
 const shareByHour = (h) => (h < 11 ? 0.25 : h < 17 ? 0.6 : h < 21 ? 0.85 : 1);
@@ -34,9 +37,13 @@ export function render(ctx) {
   const today = iso();
   const meal = ctx.params.meal ?? nextMeal(ctx, today);
   const { needs, groups, view } = insights(ctx, today);
-  const recs = ctx.recommend(meal, {
+  const pool = ctx.recommend(meal, {
     gaps: needs.map((n) => n.key), needGroups: groups.map((g) => g.group), weekGroups: view.eatenGroups, gapWhen: 'esta semana',
-  }, 3);
+  }, POOL);
+  const n = ctx.params.n ?? PAGE;
+  const start = (ctx.params.skip ?? 0) < pool.length ? ctx.params.skip ?? 0 : 0;
+  const recs = pool.slice(start, start + n);
+  const pic = dayPicture(ctx.state, today, meal);
 
   return `
   <section class="hello"><p class="eyebrow">Ideas para hoy</p><h2>${esc(MSG.ideas())}</h2></section>
@@ -51,11 +58,16 @@ export function render(ctx) {
 
   <div class="tabs">${MEALS.map((m) => `<button class="${m.id === meal ? 'active' : ''}" data-action="meal" data-meal="${m.id}">${m.label}</button>`).join('')}</div>
 
-  ${recs.length ? recs.map((d) => dishCard(d, { actions: `
+  ${recs.length ? recs.map((d) => dishCard(d, {
+    more: pic ? `<details class="impact"><summary>Qué aporta y cómo queda el día</summary>${dayImpact(pic, d.totals)}</details>` : '',
+    actions: `
       <button class="primary" data-action="eat" data-id="${d.recipe.id}">Me lo he comido</button>
       <button data-action="open" data-id="${d.recipe.id}">Ver y ajustar</button>
       <button class="ghost" data-action="plan" data-id="${d.recipe.id}">Planear hoy</button>` })).join('')
-    : `<p class="muted">${MSG.noOptions()}</p>`}`;
+    : `<p class="muted">${MSG.noOptions()}</p>`}
+  ${pool.length > PAGE ? `<div class="actions">
+    ${start + n < pool.length ? '<button data-action="more">Ver más ideas</button>' : ''}
+    <button class="ghost" data-action="refresh">↻ Otras ideas</button></div>` : ''}`;
 }
 
 const mealOf = (ctx) => ctx.params.meal ?? nextMeal(ctx, iso());
@@ -63,6 +75,8 @@ const customFor = (ctx, recipe) => personalize(recipe, ctx.prefs()) ?? { removed
 
 export const actions = {
   meal: (ctx, el) => ctx.go('ideas', { meal: el.dataset.meal }),
+  more: (ctx) => { ctx.params.n = (ctx.params.n ?? PAGE) + PAGE; ctx.render(); },
+  refresh: (ctx) => ctx.go('ideas', { meal: mealOf(ctx), skip: (ctx.params.skip ?? 0) + (ctx.params.n ?? PAGE) }),
   eat: async (ctx, el) => {
     const recipe = findRecipe(el.dataset.id);
     const entry = await ctx.addEntry({ meal: mealOf(ctx), label: recipe.name, recipeId: recipe.id, items: recipeItems(recipe, customFor(ctx, recipe)) });

@@ -2,6 +2,7 @@ import { FOODS, GROUPS, GROUP_LABELS } from '../data/foods.js';
 import { PERSONAL } from '../personal/config.js';
 import { exportJson, parseImport, savePhotos, uid } from '../core/state.js';
 import { remindersIcs } from '../core/reminders.js';
+import { dailyRefs } from '../core/targets.js';
 import { esc } from './components.js';
 
 const download = (name, text, type) => {
@@ -27,10 +28,14 @@ const shrink = (file) => new Promise((resolve, reject) => {
 
 export function render(ctx) {
   const st = ctx.state.settings;
+  const refs = dailyRefs(st);
   return `
   <h2>Ajustes del nido</h2>
   <section class="card form">
     <label>¿Cómo te llamo? <input id="name" value="${esc(st.name)}"></label>
+    <div class="row3"><label>Edad <input id="age" type="number" min="18" max="90" value="${st.age}"></label>
+      <label>Peso (kg) <input id="weight" type="number" min="35" max="150" step="0.5" value="${st.weight}"></label></div>
+    <p class="muted small">Con esto calculo tus referencias (EFSA): ahora ≈ ${refs.kcal} kcal y ${refs.protein} g de proteína al día, sin contar el deporte.</p>
     <label>Presupuesto semanal (€) <input id="budget" type="number" min="10" step="5" value="${st.budget}"></label>
     <label>Tiempo máximo hasta comer (min) <input id="maxTotal" type="number" min="1" max="60" value="${st.maxTotal}"></label>
     <label class="toggle"><input id="humor" type="checkbox" ${st.humor ? 'checked' : ''}> Mensajes graciosos</label>
@@ -74,6 +79,8 @@ export const actions = {
   save: async (ctx) => {
     const st = ctx.state.settings;
     st.name = document.querySelector('#name').value.trim() || 'Moi';
+    st.age = Math.min(90, Math.max(18, Math.round(+document.querySelector('#age').value || st.age)));
+    st.weight = Math.min(150, Math.max(35, +document.querySelector('#weight').value || st.weight));
     st.budget = Math.max(10, +document.querySelector('#budget').value || 50);
     st.maxTotal = Math.min(60, Math.max(1, +document.querySelector('#maxTotal').value || 30));
     st.humor = document.querySelector('#humor').checked;

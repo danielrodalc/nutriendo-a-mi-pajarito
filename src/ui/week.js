@@ -4,6 +4,7 @@ import { iso, lastDays } from '../core/state.js';
 import { sumTotals } from '../core/nutrition.js';
 import { weekView, nutrientNeeds } from '../core/week.js';
 import { esc, euro, dayName, meta, nutrientsBlock } from './components.js';
+import { sportsCard, sportActions } from './sports.js';
 
 const MAIN = ['desayuno', 'comida', 'cena'];
 const label = (meal) => MEALS.find((m) => m.id === meal).label;
@@ -61,10 +62,12 @@ export function render(ctx) {
     <p class="muted small">Coste de lo que se come, no de la compra. ${esc(MSG.budget())}</p>
   </section>
 
+  ${sportsCard(ctx, v.dates)}
+
   <section class="card">
-    <p class="label">Nutrientes de la semana <small>referencia × 7</small></p>
+    <p class="label">Nutrientes de la semana <small>referencia × 7${v.extra.kcal ? ` + ${v.extra.kcal} kcal de deporte` : ''}</small></p>
     <p class="legend"><i></i> comido <i class="plan"></i> planeado</p>
-    ${nutrientsBlock(v.eatenTotals, { days: 7, planned: v.plannedTotals })}
+    ${nutrientsBlock(v.eatenTotals, { days: 7, planned: v.plannedTotals, extra: v.extra })}
   </section>
 
   <div class="actions"><button class="primary" data-action="fill">Sugerir lo que falta</button>
@@ -88,6 +91,7 @@ function suggestFor(ctx, day, meal, avoid = []) {
 }
 
 export const actions = {
+  ...sportActions,
   fill: async (ctx) => {
     const v = weekView(ctx.state, iso());
     let n = 0;

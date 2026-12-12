@@ -4,6 +4,7 @@ import { requestPersistence } from './core/store.js';
 import { sumItems, groupsOf, periodSummary } from './core/nutrition.js';
 import { recommend } from './core/recommender.js';
 import { applyUserData } from './core/catalog.js';
+import { applyProfile } from './core/targets.js';
 import { rewardStatus } from './core/rewards.js';
 import * as today from './ui/today.js';
 import * as ideas from './ui/ideas.js';
@@ -14,20 +15,21 @@ import * as week from './ui/week.js';
 import * as shop from './ui/shop.js';
 import * as progress from './ui/progress.js';
 import * as settings from './ui/settings.js';
+import * as calendar from './ui/calendar.js';
 import * as more from './ui/more.js';
 import * as recipeModal from './ui/recipeModal.js';
 import * as picker from './ui/picker.js';
 
-const VIEWS = { today, ideas, log, recipes, recipeForm, week, shop, progress, settings, more };
+const VIEWS = { today, ideas, log, recipes, recipeForm, week, shop, progress, calendar, settings, more };
 const MODALS = { recipe: recipeModal, picker };
 // Pestaña de la barra inferior que se ilumina en cada vista.
-const NAV_OF = { log: 'today', recipeForm: 'recipes', shop: 'more', progress: 'more', settings: 'more' };
+const NAV_OF = { log: 'today', recipeForm: 'recipes', shop: 'more', progress: 'more', calendar: 'more', settings: 'more' };
 const $ = (s) => document.querySelector(s);
 
 const ctx = {
   state: null, photos: [], tab: 'today', params: {}, modal: null,
 
-  async save() { await saveState(ctx.state); },
+  async save() { applyProfile(ctx.state.settings); await saveState(ctx.state); },
   /** Tras cambiar recetas, alimentos o precios de Moi. */
   async saveCatalog() { applyUserData(ctx.state); await ctx.save(); },
   reward: () => rewardStatus(ctx.state, REWARD, iso()),
@@ -141,6 +143,7 @@ async function dispatch(e, type) {
 async function start() {
   [ctx.state, ctx.photos] = await Promise.all([loadState(), loadPhotos()]);
   applyUserData(ctx.state);
+  applyProfile(ctx.state.settings);
   PERSONAL.nickname = ctx.state.settings.name;
   PERSONAL.nicknames[0] = ctx.state.settings.name;
   document.title = PERSONAL.appName;
